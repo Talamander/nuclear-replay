@@ -40,8 +40,9 @@ namespace NuclearReplay
             Patch("weapon_selection", typeof(WeaponManager), "SetActiveStation", postfix: "SelectionPostfix");
             Patch("missile_target_changes", typeof(Missile), "TargetIDChanged", postfix: "TargetPostfix");
             Patch("detonation", typeof(Missile), "UserCode_RpcDetonate_897349600", postfix: "DetonatePostfix");
-            Patch("part_damage", typeof(Unit), "UserCode_RpcDamage_1709046923", "PartDamagePrefix", "PartDamagePostfix");
-            Patch("destruction_report", typeof(Unit), "ReportKilled", prefix: "KilledPrefix");
+            Patch("part_damage", typeof(Unit), "UserCode_RpcDamage_-304794867", "PartDamagePrefix", "PartDamagePostfix");
+            // The parameterless overload delegates to this one. Observe both paths exactly once.
+            Patch("destruction_report", typeof(Unit), "ReportKilled", prefix: "KilledPrefix", arguments: new[] { typeof(KillCause) });
             Patch("entity_removal", typeof(Unit), "OnDestroy", prefix: "RemovePrefix");
             Patch("unit_disabled", typeof(Unit), "UnitDisabled", postfix: "DisabledPostfix");
             Patch("mission_selection", typeof(MissionManager), "SetMission", postfix: "MissionPostfix");
@@ -115,14 +116,15 @@ namespace NuclearReplay
             Demo.DemoRecorder.OnDamageCredit(__instance, lastDamagedBy);
             Observe("damage_credit", () => P.DamageCredit(__instance, lastDamagedBy, damageAmount));
         }
-        private static void PartDamagePrefix(Unit __instance, byte index, out JObject __state)
+        private static void PartDamagePrefix(Unit __instance, DamageableIndex index, out JObject __state)
         {
             JObject snapshot = null;
-            Observe("part_damage", () => snapshot = P.PartDamageBefore(__instance, index));
+            // RawValue is one-based. None has Index == -1 and does not identify a part.
+            if (index.IsValid) Observe("part_damage", () => snapshot = P.PartDamageBefore(__instance, index.Index));
             __state = snapshot;
         }
-        private static void PartDamagePostfix(Unit __instance, byte index, DamageInfo damageInfo, JObject __state) =>
-            Observe("part_damage", () => P.PartDamageAfter(__instance, index, damageInfo, __state));
+        private static void PartDamagePostfix(Unit __instance, DamageableIndex index, DamageInfo damageInfo, JObject __state) =>
+            Observe("part_damage", () => P.PartDamageAfter(__instance, index.Index, damageInfo, __state));
         private static void KilledPrefix(Unit __instance) => Observe("destruction_report", () => P.Destruction(__instance));
         private static void RemovePrefix(Unit __instance) => Observe("entity_removal", () => P.Removed(__instance));
         private static void DisabledPostfix(Unit __instance, bool nowDisabled)
