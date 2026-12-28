@@ -149,6 +149,11 @@ namespace NuclearReplay.Playback
         {
             holding = false;
             try { if (cine.Active) cine.End(); } catch (Exception) { }
+            // The TV camera reads the followed rigidbody until the last LateUpdate. Leave it before
+            // closing the replay destroys the aircraft, including on a backward seek.
+            var cameras = CameraStateManager.i;
+            if (cameras != null && cameras.currentState == cameras.TVState)
+                cameras.SetFollowingUnit(null);
         }
 
         private double lastReplayTime;
