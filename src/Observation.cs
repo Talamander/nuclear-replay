@@ -75,8 +75,9 @@ namespace NuclearReplay
                 ["launch_event_id"] = JValue.CreateNull(), ["assigned_target"] = JValue.CreateNull(),
                 ["slant_range_m"] = JValue.CreateNull(), ["horizontal_range_m"] = JValue.CreateNull(),
                 ["observed_game_owner_id"] = missile.ownerID.Id, ["observed_game_target_id"] = missile.targetID.Id,
-                ["reported_start_position_m"] = Vector(missile.startPosition.AsVector3()),
-                ["reported_start_rotation_xyzw"] = Rotation(missile.startRotation),
+                // 0.35 no longer replicates the launch pose. The current transform may already be in flight.
+                ["reported_start_position_m"] = JValue.CreateNull(),
+                ["reported_start_rotation_xyzw"] = JValue.CreateNull(),
                 ["reported_start_velocity_mps"] = Vector(missile.startingVelocity),
                 ["reported_start_offset_from_owner_m"] = Vector(missile.startOffsetFromOwner),
                 ["launch_context"] = "unknown_without_spawn_hook",
