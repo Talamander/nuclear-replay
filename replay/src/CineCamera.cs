@@ -775,6 +775,8 @@ namespace NuclearReplay.Playback
                 finally { inStep = false; }
             }
             public override void FixedUpdateState(CameraStateManager cam) { }
+            // The replay director owns camera changes, including while paused.
+            public override void ChangeState(CameraStateManager cam) { }
         }
     }
 }

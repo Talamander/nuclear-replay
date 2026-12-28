@@ -49,9 +49,9 @@ Harmony, Unity or game code.
 - `DamageEffects.BlastFrag`: explicit `missileID` and `dealerID`, with the same scope for nested damage. No
   proximity or nearest-missile guessing.
 - `Unit.RecordDamage`: the dealer's damage credit. It has no projectile ID; attribution needs the outer scope.
-- `Unit.UserCode_RpcDamage_1709046923`: part health before and after the damage RPC. The RPC has no dealer or
+- `Unit.UserCode_RpcDamage_-304794867` (0.35.4, zero-based `DamageableIndex.Index`): part health before and after the damage RPC. The RPC has no dealer or
   projectile ID.
-- `Unit.ReportKilled`: the game's destruction report. Unknown kill attribution stays unknown.
+- `Unit.ReportKilled(KillCause)`: the game's destruction report, including calls through the no-argument overload. Unknown kill attribution stays unknown.
 - `Unit.OnDestroy`: removal only (scene unloads call it too); never a kill. Also retires projectile-ID
   correlation; a raw ID reused later in the same mission stays ambiguous.
 - `Unit.UnitDisabled`: the disabled flag, not kill attribution.

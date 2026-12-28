@@ -122,6 +122,7 @@ namespace NuclearReplay.Playback
 
         internal bool Redirecting => factory != null && server == null;
         internal bool Running => server != null;
+        internal bool ClientRecording { get; private set; }
 
         // BepInEx opened Config under the new GUID. Before the first Bind, take over the settings saved under the newest
         // old GUID (once; the old files stay) and reload, so an update keeps the player's keys and viewer settings.
@@ -648,6 +649,18 @@ namespace NuclearReplay.Playback
             clockLog.WriteLine(replayTime.ToString("F4", CultureInfo.InvariantCulture) + " " + DateTime.UtcNow.ToString("o"));
         }
 
+        // Older files can omit the role. A malformed optional header must not prevent playback of the stream.
+        private static bool IsClientRecording(string header)
+        {
+            if (string.IsNullOrEmpty(header)) return false;
+            try
+            {
+                var role = Newtonsoft.Json.Linq.JObject.Parse(header)["recorded_as"];
+                return role?.Type == Newtonsoft.Json.Linq.JTokenType.String && (string)role == "client";
+            }
+            catch (Newtonsoft.Json.JsonException) { return false; }
+        }
+
         private void TryStart()
         {
             if (MainMenu.State != MainMenu.LoadingState.Loaded) return;
@@ -660,6 +673,7 @@ namespace NuclearReplay.Playback
             try
             {
                 var demo = viewer ? LoadDemo(path) : DemoReader.Load(path);
+                ClientRecording = IsClientRecording(demo.HeaderJson);
                 Logger.LogInfo($"Replay loaded {demo.Records.Count} records{(demo.Truncated ? " (truncated tail ignored)" : "")}; header {demo.HeaderJson}");
                 // A preview restart reuses the factory component; CreatePair makes fresh sockets.
                 factory = manager.gameObject.GetComponent<LoopbackSocketFactory>() ?? manager.gameObject.AddComponent<LoopbackSocketFactory>();
@@ -992,6 +1006,18 @@ namespace NuclearReplay.Playback
 
     internal static class ReplayPatches
     {
+        // Client recordings deliberately have no local character. In 0.35 the normal mission-start
+        // callback waits forever for one, then dereferences the disconnected client on exit or seek.
+        // Keep the mission metadata and let the recorded network stream drive this spectator.
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MissionManager), "OnSyncMissionChanged")]
+        private static void SpectatorMissionPrefix(ref (NetworkMission.SyncMission, NetworkMission.State, bool) tuple)
+        {
+            var replay = ReplayPlugin.Instance;
+            if (replay != null && replay.Running && replay.ClientRecording && tuple.Item2 == NetworkMission.State.Running)
+                tuple.Item2 = NetworkMission.State.Loaded;
+        }
+
         // Viewer: keeps the game's flight HUD (the bottom info bar) off while the viewer hides it; the game's
         // camera states switch it back on as they change.
         [HarmonyPrefix]

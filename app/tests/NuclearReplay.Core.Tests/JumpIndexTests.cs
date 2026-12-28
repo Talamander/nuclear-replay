@@ -9,11 +9,11 @@ namespace NuclearReplay.Core.Tests;
 public class JumpIndexTests(ITestOutputHelper output)
 {
     private const long Plane = 5, Base = 6;
-    private const int Radar = 0, Damage = 1, Ammo = 2, Cosmetic = 3, Hangar = 4, HangarOther = 5;
+    private const int Radar = 0, Damage = 1, Ammo = 2, Cosmetic = 3, SingleFire = 4, Hangar = 4, HangarOther = 5;
 
     private static readonly Dictionary<long, JumpRpcRule[]> Tables = new()
     {
-        [Plane] = new[] { "Aircraft.RpcToggleRadar", "Aircraft.RpcDamage", "Unit.RpcSyncAmmoCount", "Missile.RpcDetonate" }.Select(JumpRpcRules.Rule).ToArray(),
+        [Plane] = new[] { "Aircraft.RpcToggleRadar", "Aircraft.RpcDamage", "Unit.RpcSyncAmmoCount", "Missile.RpcDetonate", "Unit.RpcSingleRemoteFire" }.Select(JumpRpcRules.Rule).ToArray(),
         [Base] = new[] { "x", "x", "x", "x", "Hangar.RpcOpenHangar", "Hangar.RpcCloseHangar" }.Select(JumpRpcRules.Rule).ToArray(),
     };
 
@@ -196,6 +196,15 @@ public class JumpIndexTests(ITestOutputHelper output)
         var burst = Burst(Recording(Load(0), Spawn(1, 10, 5),
             Rpc(2, 10, Ammo, 0, 8), Rpc(3, 10, Ammo, 1, 4), Rpc(4, 10, Ammo, 0, 6), Other(5), Other(6)), 5.5);
         Assert.Equal(2, Calls(burst, 10).Count);
+    }
+
+    [Fact]
+    public void StationTotalPreservesLatestPerWeaponCounts()
+    {
+        var burst = Burst(Recording(Load(0), Spawn(1, 10, 5),
+            Rpc(2, 10, Ammo, 0, 4, 4), Rpc(3, 10, Ammo, 0, 3, 4),
+            Rpc(4, 10, SingleFire, 0, 6), Rpc(5, 10, SingleFire, 0, 5), Other(6), Other(7)), 6.5);
+        Assert.Equal([Ammo, SingleFire], Calls(burst, 10));
     }
 
     [Fact]

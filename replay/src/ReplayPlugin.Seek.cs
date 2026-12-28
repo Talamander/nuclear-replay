@@ -459,8 +459,9 @@ namespace NuclearReplay.Playback
             double now = Time.realtimeSinceStartupAsDouble;
             if (now >= restartAfter) return true;
             if (!viewer || !viewerRestarting || restartIssuedAt < 0 || now < restartIssuedAt + 0.5) return false;
-            bool menu = SceneManager.GetActiveScene().path == MapLoader.MainMenu && !NetworkManagerNuclearOption.IsLoadingScene
-                && MainMenu.State == MainMenu.LoadingState.Loaded;
+            var loader = !NetworkManagerNuclearOption.IsLoadingScene && MainMenu.State == MainMenu.LoadingState.Loaded
+                ? MapLoader.i : null;
+            bool menu = loader != null && SceneManager.GetActiveScene().path == loader.MainMenu;
             if (!menu) { menuSeenAt = -1; return false; }
             if (menuSeenAt < 0) menuSeenAt = now;
             return now >= menuSeenAt + 0.25;

@@ -28,6 +28,11 @@ foreach (string line in File.ReadLines(Path.Combine(project, "src/Hooks.cs")))
     var candidates = ResolveType(type).Methods.Where(m => m.Name == name);
     if (name == "SpawnMissile")
         candidates = candidates.Where(m => m.Parameters[0].ParameterType.Name == (label == "launch_definition" ? "MissileDefinition" : "GameObject"));
+    if (name == "ReportKilled")
+    {
+        if (!line.Contains("typeof(KillCause)")) throw new Exception("Bind only the KillCause overload of ReportKilled.");
+        candidates = candidates.Where(m => m.Parameters.Count == 1 && m.Parameters[0].ParameterType.Name == "KillCause");
+    }
     var original = candidates.Single();
     if (!original.HasBody || original.RVA == 0) throw new Exception("Missing IL body: " + original.FullName);
     foreach (Match callback in Regex.Matches(match.Groups[4].Value, "\"([A-Za-z]+(?:Prefix|Postfix|Finalizer))\""))
@@ -72,13 +77,16 @@ RequireEffectField("UnitPart", "damageEffects", "System.Collections.Generic.List
 RequireEffectField("DamageEffect", "prefab", "UnityEngine.GameObject");
 RequireEffectField("UnitPart", "disintegrationEffects", "UnityEngine.GameObject[]");
 RequireEffectField("ShipPart", "sinkEffect", "UnityEngine.GameObject");
-RequireEffectField("MountedCargo", "damageEffects", "System.Collections.Generic.List`1<DamageEffect>");
+foreach (string type in new[] { "MountedUnit", "CarriedUnit" })
+    RequireEffectField(type, "damageEffects", "System.Collections.Generic.List`1<DamageEffect>");
 RequireEffectField("GroundVehicle", "wreckage", "UnityEngine.GameObject");
 RequireEffectField("MapBuilding", "destroyedPrefab", "UnityEngine.GameObject");
-RequireEffectField("MapSettingsManager", "Maps", "MapSettingsManager/Map[]");
-RequireEffectField("MapSettingsManager/Map", "Details", "NuclearOption.SceneLoading.MapDetails");
-RequireEffectField("MapSettingsManager/Map", "Prefab", "MapSettings");
-RequireEffectField("NuclearOption.SceneLoading.MapDetails", "PrefabName", "System.String");
+RequireEffectField("GameAssets", "minimizedFriendlySprite", "UnityEngine.Sprite");
+RequireEffectField("GameAssets", "minimizedHostileSprite", "UnityEngine.Sprite");
+RequireEffectField("NuclearOption.SceneLoading.MapLoader", "Maps", "NuclearOption.SceneLoading.MapDetails[]");
+RequireEffectField("NuclearOption.SceneLoading.MapLoader", "MainMenu", "System.String");
+RequireEffectField("NuclearOption.SceneLoading.MapDetails", "RootScene", "System.String");
+RequireEffectField("MapSettings", "MapDetails", "NuclearOption.SceneLoading.MapDetails");
 Console.WriteLine($"PASS: {effectFields} installed serialized effect asset fields match the fixed source catalog. Native asset traversal remains untested.");
 var manager = assembly.MainModule.Types.Single(t => t.Name == "EffectManager");
 var impactSet = manager.NestedTypes.Single(t => t.Name == "ImpactSet");
@@ -96,9 +104,32 @@ if (!singletonField.IsStatic || !singletonField.IsPublic || !(singletonField.Fie
     !(manager.BaseType is GenericInstanceType managerBase) || managerBase.ElementType.FullName != singleton.FullName ||
     managerBase.GenericArguments.Count != 1 || managerBase.GenericArguments[0].FullName != manager.FullName)
     throw new Exception("Ground impact singleton is no longer a direct static field.");
-var maps = assembly.MainModule.GetType("MapSettingsManager");
-if (!(maps.BaseType is GenericInstanceType mapsBase) || mapsBase.ElementType.FullName != singleton.FullName ||
-    mapsBase.GenericArguments.Count != 1 || mapsBase.GenericArguments[0].FullName != maps.FullName ||
-    singleton.Methods.Any(method => method.IsConstructor && method.IsStatic) || maps.Methods.Any(method => method.IsConstructor && method.IsStatic))
-    throw new Exception("Map catalog singleton is no longer a direct field without type initialization.");
-Console.WriteLine("PASS: map catalog uses serialized original-prefab fields and a direct cached singleton; no loader getter or static initializer. Native catalog availability remains untested.");
+// The menu path now belongs to the asynchronously loaded MapLoader. Inspect the getter without invoking it.
+var loader = assembly.MainModule.GetType("NuclearOption.SceneLoading.MapLoader");
+var getter = loader.Properties.Single(p => p.Name == "i").GetMethod;
+if (!getter.IsStatic || !getter.IsPublic || getter.ReturnType.FullName != loader.FullName)
+    throw new Exception("MapLoader instance accessor differs.");
+Console.WriteLine("PASS: impact cache and map loader metadata match. Native catalog availability remains untested.");
+
+// A client replay has no local character. Its spectator patch must still match the game's mission callback.
+var sync = assembly.MainModule.GetType("MissionManager").Methods.Single(m => m.Name == "OnSyncMissionChanged");
+var prefix = plugin.MainModule.GetType("NuclearReplay.Playback.ReplayPatches").Methods.Single(m => m.Name == "SpectatorMissionPrefix");
+var tuple = sync.Parameters.Single();
+var input = prefix.Parameters.Single();
+if (input.Name != tuple.Name || !input.ParameterType.IsByReference ||
+    input.ParameterType.FullName != tuple.ParameterType.FullName + "&")
+    throw new Exception("Spectator mission prefix no longer matches MissionManager.OnSyncMissionChanged.");
+Console.WriteLine("PASS: client spectator prefix matches the mission callback.");
+
+// A missing abstract override prevents the entire replay camera type from loading in Unity.
+var cameraBase = assembly.MainModule.GetType("CameraBaseState");
+foreach (string name in new[] { "CineCamera/CineState", "FreeFlyCamera" })
+{
+    var state = plugin.MainModule.GetType("NuclearReplay.Playback." + name);
+    foreach (var method in cameraBase.Methods.Where(m => m.IsAbstract))
+        if (!state.Methods.Any(m => m.IsVirtual && !m.IsNewSlot && !m.IsAbstract && m.Name == method.Name &&
+            m.ReturnType.FullName == method.ReturnType.FullName &&
+            m.Parameters.Select(p => p.ParameterType.FullName).SequenceEqual(method.Parameters.Select(p => p.ParameterType.FullName))))
+            throw new Exception($"Missing camera override: {name}.{method.Name}");
+}
+Console.WriteLine("PASS: both replay camera states implement the installed game's abstract methods.");

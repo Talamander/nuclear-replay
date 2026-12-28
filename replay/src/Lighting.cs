@@ -34,7 +34,6 @@ namespace NuclearReplay.Playback
         private static ManualLogSource log;
         private static Harmony harmony;
         private static MethodInfo updateLighting, updateWeather;
-        private static FieldInfo cloudLayerField;
         private static AccessTools.FieldRef<LevelInfo, float> lightingLastUpdated;
         private static ShotLighting shotLayer, viewerLayer, want;
         private static LevelInfo level;                      // the LevelInfo whose recorded values are known
@@ -174,9 +173,8 @@ namespace NuclearReplay.Playback
             savedYaw = float.NaN; yawLevel = null;
             try
             {
-                cloudLayerField = cloudLayerField ?? AccessTools.Field(typeof(LevelInfo), "cloudLayer");
-                var cl = cloudLayerField?.GetValue(lv) as CloudLayer;
-                var sets = cl != null ? AccessTools.Field(typeof(CloudLayer), "weatherSets")?.GetValue(cl) as WeatherSet[] : null;
+                var settings = lv.volumetricCloudSettings;
+                var sets = settings != null ? settings.weatherSets : null;
                 if (sets != null)
                     log?.LogInfo("Lighting: weather sets " + string.Join(", ", sets.Select((ws, i) => string.Format(CultureInfo.InvariantCulture,
                         "{0:0.##}-{1:0.##} {2} (coverage {3:0.##})", (float)i / sets.Length, (float)(i + 1) / sets.Length, ws != null ? ws.displayName : "none", ws != null ? ws.coverage : 0f))));
@@ -215,8 +213,7 @@ namespace NuclearReplay.Playback
             appliedWeather = now;
             try
             {
-                cloudLayerField = cloudLayerField ?? AccessTools.Field(typeof(LevelInfo), "cloudLayer");
-                var cl = cloudLayerField?.GetValue(lv) as CloudLayer;
+                var cl = lv.cloudLayer;
                 if (cl == null) return;
                 updateWeather = updateWeather ?? AccessTools.Method(typeof(CloudLayer), "UpdateWeatherSets");
                 updateWeather?.Invoke(cl, null);

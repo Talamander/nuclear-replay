@@ -138,26 +138,13 @@ namespace NuclearReplay.Playback
         private sealed class RpcNames
         {
             private readonly ManualLogSource log;
-            private readonly NetworkMap[] maps;
             private readonly Dictionary<ulong, NetworkIdentity> scene = new Dictionary<ulong, NetworkIdentity>();
 
             public RpcNames(ManualLogSource log)
             {
                 this.log = log;
-                maps = UnityEngine.Object.FindObjectsOfType<NetworkMap>();
                 foreach (var identity in Resources.FindObjectsOfTypeAll<NetworkIdentity>())
                     if (identity.gameObject.scene.IsValid() && identity.SceneId != 0) scene[identity.SceneId] = identity;
-            }
-
-            // Objects built into the map spawn by a hash of the map prefix (top byte) and their NetworkObjects index.
-            private NetworkIdentity MapObject(int hash)
-            {
-                foreach (var map in maps)
-                {
-                    int index = hash & 0xFFFFFF;
-                    if ((hash >> 24 & 0xFF) == map.MapPrefix && index < map.NetworkObjects.Length) return map.NetworkObjects[index];
-                }
-                return null;
             }
 
             // Null for an object this game cannot spawn: a recording from another game build or mod set can hold
@@ -168,12 +155,9 @@ namespace NuclearReplay.Playback
                 if (sceneId.HasValue && sceneId.Value != 0) scene.TryGetValue(sceneId.Value, out identity);
                 else if (prefabHash.HasValue)
                 {
-                    identity = MapObject(prefabHash.Value);
-                    if (identity == null)
-                    {
-                        try { identity = NetworkManagerNuclearOption.i.ClientObjectManager.GetSpawnHandler(prefabHash.Value).Prefab; }
-                        catch (SpawnObjectException) { return null; }
-                    }
+                    // Since 0.35 the client registers map prefabs alongside the other unit definitions.
+                    try { identity = NetworkManagerNuclearOption.i.ClientObjectManager.GetSpawnHandler(prefabHash.Value).Prefab; }
+                    catch (SpawnObjectException) { return null; }
                 }
                 if (identity == null) return null;
                 try { return identity.RemoteCallCollection.RemoteCalls.Select(c => JumpRpcRules.Rule(c?.Name)).ToArray(); }
@@ -265,7 +249,9 @@ namespace NuclearReplay.Playback
         internal static class Counts
         {
             private static IEnumerable<MethodBase> TargetMethods()
-                => AccessTools.GetDeclaredMethods(typeof(Unit)).Where(m => m.Name.StartsWith("UserCode_RpcSyncAmmoCount") || m.Name.StartsWith("UserCode_RpcSingleRemoteFire"));
+                // 0.35 applies RpcSyncAmmoCount's span directly to the individual weapons.
+                // Only a single-fire notification still carries a station total.
+                => AccessTools.GetDeclaredMethods(typeof(Unit)).Where(m => m.Name.StartsWith("UserCode_RpcSingleRemoteFire"));
 
             private static void Postfix(Unit __instance, byte stationIndex, int ammo)
             {

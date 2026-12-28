@@ -227,7 +227,9 @@ into the recorded position, locked, with no fold animation.
 
 Launchers count down on the client, and rearms wait out a reload time, so a burst that fires both in one frame gets the
 count wrong. While a burst runs, `JumpAmmoPatches` makes the recorded server counts decide: `MissileLauncher.Fire` does
-nothing, each count goes straight to the launchers and guns, and a rearm after the last count adds at once. The result
+nothing, and a rearm after the last count adds at once. As of 0.35, the game applies the individual weapon counts in
+`RpcSyncAmmoCount` itself. A later `RpcSingleRemoteFire` carries only a station total, so a jump keeps the latest of
+each per station and corrects the total only on the latter call. The result
 can differ from a straight replay, because that client drifts: launchers there were seen holding 108 rounds in an
 8-round rack.
 
