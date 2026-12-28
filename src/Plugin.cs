@@ -506,7 +506,7 @@ namespace NuclearReplay
         internal string ProjectileId(PersistentID gameId) => gameId.IsValid ? Ledger.Resolve(gameId.Id) : null;
         internal bool IsWatched(Unit unit) => !ReferenceEquals(unit, null) && watched.Contains(EntityId(unit));
 
-        internal JObject PartDamageBefore(Unit unit, byte index)
+        internal JObject PartDamageBefore(Unit unit, int index)
         {
             if (!IsWatched(unit)) return null;
             var part = index < unit.damageables.Count ? unit.damageables[index].Damageable as UnitPart : null;
@@ -514,7 +514,7 @@ namespace NuclearReplay
                 ["hit_points_before"] = part != null ? (JToken)part.hitPoints : JValue.CreateNull() };
         }
 
-        internal void PartDamageAfter(Unit unit, byte index, DamageInfo damage, JObject snapshot)
+        internal void PartDamageAfter(Unit unit, int index, DamageInfo damage, JObject snapshot)
         {
             if (snapshot == null) return;
             var part = index < unit.damageables.Count ? unit.damageables[index].Damageable as UnitPart : null;
