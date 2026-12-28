@@ -21,7 +21,10 @@ namespace NuclearReplay
             {
                 try
                 {
-                    var original = AccessTools.Method(type, method, arguments);
+                    // Mirage adds a hash of the parameters to each RPC handler's name, so handlers are found without it.
+                    var original = method.StartsWith("UserCode_")
+                        ? AccessTools.GetDeclaredMethods(type).SingleOrDefault(m => m.Name.StartsWith(method + "_"))
+                        : AccessTools.Method(type, method, arguments);
                     if (original == null) { status[label] = false; P.HookFailures[label] = "Method not found: " + type.FullName + "." + method; return; }
                     HarmonyMethod Hook(string name) => name == null ? null : new HarmonyMethod(typeof(Hooks), name);
                     harmony.Patch(original, Hook(prefix), Hook(postfix), null, Hook(finalizer), null);
@@ -39,9 +42,9 @@ namespace NuclearReplay
             Patch("selection", typeof(WeaponManager), "TargetListChanged", postfix: "SelectionPostfix");
             Patch("weapon_selection", typeof(WeaponManager), "SetActiveStation", postfix: "SelectionPostfix");
             Patch("missile_target_changes", typeof(Missile), "TargetIDChanged", postfix: "TargetPostfix");
-            Patch("detonation", typeof(Missile), "UserCode_RpcDetonate_897349600", postfix: "DetonatePostfix");
-            Patch("part_damage", typeof(Unit), "UserCode_RpcDamage_1709046923", "PartDamagePrefix", "PartDamagePostfix");
-            Patch("destruction_report", typeof(Unit), "ReportKilled", prefix: "KilledPrefix");
+            Patch("detonation", typeof(Missile), "UserCode_RpcDetonate", postfix: "DetonatePostfix");
+            Patch("part_damage", typeof(Unit), "UserCode_RpcDamage", "PartDamagePrefix", "PartDamagePostfix");
+            Patch("destruction_report", typeof(Unit), "ReportKilled", prefix: "KilledPrefix", arguments: new[] { typeof(KillCause) });
             Patch("entity_removal", typeof(Unit), "OnDestroy", prefix: "RemovePrefix");
             Patch("unit_disabled", typeof(Unit), "UnitDisabled", postfix: "DisabledPostfix");
             Patch("mission_selection", typeof(MissionManager), "SetMission", postfix: "MissionPostfix");
@@ -49,7 +52,7 @@ namespace NuclearReplay
             Patch("registry_registration", typeof(UnitRegistry), "RegisterUnit", postfix: "RegisteredPostfix", arguments: new[] { typeof(Unit), typeof(PersistentID) });
             Patch("missile_network_start", typeof(Missile), "OnStartNetwork", postfix: "MissileStartedPostfix", arguments: Type.EmptyTypes);
             Patch("client_launch_request", typeof(Aircraft), "CmdLaunchMissile", prefix: "RequestPrefix", arguments: new[] { typeof(byte), typeof(Unit), typeof(GlobalPosition) });
-            Patch("replicated_launch_animation", typeof(Aircraft), "UserCode_RpcLaunchMissile_1465828762", prefix: "LaunchAnimationPrefix", arguments: new[] { typeof(byte), typeof(Unit), typeof(GlobalPosition) });
+            Patch("replicated_launch_animation", typeof(Aircraft), "UserCode_RpcLaunchMissile", prefix: "LaunchAnimationPrefix");
         }
 
         private static void SpawnPrefix(Unit owner, Unit target, Vector3 launchPosition, out JObject __state)
@@ -80,7 +83,7 @@ namespace NuclearReplay
         private static void RequestPrefix(Aircraft __instance, byte stationIndex, Unit target, GlobalPosition aimpoint) =>
             Observe("client_launch_request", () => P.LaunchRequest(__instance, stationIndex, target, aimpoint, "Aircraft.CmdLaunchMissile"));
         private static void LaunchAnimationPrefix(Aircraft __instance, byte stationIndex, Unit target, GlobalPosition aimpoint) =>
-            Observe("replicated_launch_animation", () => P.LaunchRequest(__instance, stationIndex, target, aimpoint, "Aircraft.UserCode_RpcLaunchMissile_1465828762"));
+            Observe("replicated_launch_animation", () => P.LaunchRequest(__instance, stationIndex, target, aimpoint, "Aircraft.UserCode_RpcLaunchMissile"));
 
         private static void ImpactPrefix(Missile __instance, IDamageable damageable, Vector3 hitPoint, out (string, string) __state)
         {
@@ -115,13 +118,13 @@ namespace NuclearReplay
             Demo.DemoRecorder.OnDamageCredit(__instance, lastDamagedBy);
             Observe("damage_credit", () => P.DamageCredit(__instance, lastDamagedBy, damageAmount));
         }
-        private static void PartDamagePrefix(Unit __instance, byte index, out JObject __state)
+        private static void PartDamagePrefix(Unit __instance, DamageableIndex index, out JObject __state)
         {
             JObject snapshot = null;
             Observe("part_damage", () => snapshot = P.PartDamageBefore(__instance, index));
             __state = snapshot;
         }
-        private static void PartDamagePostfix(Unit __instance, byte index, DamageInfo damageInfo, JObject __state) =>
+        private static void PartDamagePostfix(Unit __instance, DamageableIndex index, DamageInfo damageInfo, JObject __state) =>
             Observe("part_damage", () => P.PartDamageAfter(__instance, index, damageInfo, __state));
         private static void KilledPrefix(Unit __instance) => Observe("destruction_report", () => P.Destruction(__instance));
         private static void RemovePrefix(Unit __instance) => Observe("entity_removal", () => P.Removed(__instance));

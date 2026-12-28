@@ -20,7 +20,7 @@ namespace NuclearReplay.Playback
     internal static class JumpRpcRules
     {
         // Calls in one group replace each other.
-        private enum Group { None, Radar, Countermeasures, Active, TurretVector, TurretTarget, Sling, Refuel, Canopy, Capsule, Targets, Ammo, AssignRadar, Rearmer, FuelTank, FireControl, Repair, Hangar, HangarAvailable, Fins, Tracking }
+        private enum Group { None, Radar, Countermeasures, Active, TurretVector, TurretTarget, Sling, Refuel, Canopy, Capsule, Targets, Ammo, FireAmmo, AmmoLevel, Flares, AssignRadar, Rearmer, FuelTank, FireControl, Repair, Hangar, HangarAvailable, Fins, Tracking }
 
         private static readonly Dictionary<string, JumpRpcRule> Rules = BuildRules();
 
@@ -33,6 +33,7 @@ namespace NuclearReplay.Playback
                 "Unit.RpcDamage", "Aircraft.RpcDamage", "Unit.RpcBreakPart", "PilotDismounted.RpcTakeDamage",
                 "Aircraft.RpcLaunchMissile", "Unit.RpcRearm", "Airbase.RpcRegisterUsage", "FactionHQ.RpcExclusionZone",
                 "Building.RpcSetAirbase", "FactionHQ.RpcGetTrackingStateBatched",
+                "Aircraft.RpcCargoDeploy", "Container.RpcAirdrop", "GroundVehicle.RpcAirdrop",
             }) rules[name] = new JumpRpcRule(JumpRpcClass.All, 0, 0);
             // Lasting state where the last call wins. keyBytes is how many leading payload bytes belong to the key
             // (a station or part index).
@@ -48,7 +49,11 @@ namespace NuclearReplay.Playback
             Latest("Aircraft.RpcEscapeCapsule", Group.Capsule, 0);
             Latest("Unit.RpcSetStationTargets", Group.Targets, 1);
             Latest("Unit.RpcSyncAmmoCount", Group.Ammo, 1);
-            Latest("Unit.RpcSingleRemoteFire", Group.Ammo, 1);
+            // Kept apart from the sync: the sync has a count per weapon and the shot only the station's total, so a
+            // last shot after the last sync refines it instead of replacing it.
+            Latest("Unit.RpcSingleRemoteFire", Group.FireAmmo, 1);
+            Latest("Unit.RpcSetStationAmmoLevel", Group.AmmoLevel, 1);
+            Latest("Aircraft.RpcSetFlareAmmoProportion", Group.Flares, 0);
             Latest("Unit.RpcAssignRadar", Group.AssignRadar, 0);
             Latest("Unit.RpcUpdateRearmerCapacity", Group.Rearmer, 0);
             Latest("Unit.RpcFuelTankStatus", Group.FuelTank, 1);
@@ -64,6 +69,7 @@ namespace NuclearReplay.Playback
             // discarding state that a newer game might require.
             foreach (var name in new[]
             {
+                "Aircraft.RpcSpringOpenBayDoors", "NuclearOption.Networking.Player.RpcRemovePlayerFromAircraft",
                 "Aircraft.RpcGetRadarWarning", "FactionHQ.RpcDeclareEndGame", "Missile.RpcDetonate", "Unit.RpcJam",
                 "MessageManager.RpcAllHQMessage", "MessageManager.RpcBombFailMessage", "MessageManager.RpcHQMessage",
                 "MessageManager.RpcKillMessage", "MessageManager.RpcPilotCaptureMessage", "MessageManager.RpcPlayerJoinFactionMessage",
@@ -182,6 +188,7 @@ namespace NuclearReplay.Playback
     {
         public const string TransformType = "NuclearOption.NetworkTransforms.SendTransformBatcher+TransformMessage";
         public static readonly ushort LoadMapId = Id("NuclearOption.SceneLoading.LoadMapMessage");
+        public static readonly ushort LoadWaitingId = Id("NuclearOption.Networking.LoadWaitingSceneMessage");
         public static readonly ushort SpawnId = Id("Mirage.SpawnMessage");
         public static readonly ushort DestroyId = Id("Mirage.ObjectDestroyMessage");
         public static readonly ushort HideId = Id("Mirage.ObjectHideMessage");
@@ -415,11 +422,12 @@ namespace NuclearReplay.Playback
                 NetTime = last.NetTime + (cutTime - last.Time) };
         }
 
-        // What the client gets before it loads: the connection's start and this mission's map load.
+        // What the client gets before it loads: the connection's start and this mission's map load. Not a dedicated
+        // server's waiting scene: sent together with the map load, its panel would open over the loaded map.
         public List<DemoRecord> Prelude(JumpCut cut)
         {
             var prelude = new List<DemoRecord>();
-            for (int i = 0; i < loads[0]; i++) if (records[i].Kind == DemoFormat.KindMessage) prelude.Add(records[i]);
+            for (int i = 0; i < loads[0]; i++) if (records[i].Kind == DemoFormat.KindMessage && records[i].MessageId != JumpWire.LoadWaitingId) prelude.Add(records[i]);
             prelude.Add(records[loads[cut.Segment]]);
             return prelude;
         }

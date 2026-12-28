@@ -435,7 +435,8 @@ Test command: `light time 17.3|dawn|golden hour|dusk|night|recorded`, `light haz
 `light behind`, `light recorded`, `light on|off`; the status file has a `lighting` object.
 
 The viewer looks for ffmpeg in this order: `-ncFfmpeg`, the config `FfmpegPath` (when the file
-exists), then `<game>/NuclearReplay/tools/ffmpeg/ffmpeg.exe`. When none exists, C asks first: "Clips
+exists), `<game>/NuclearReplay/tools/ffmpeg/ffmpeg.exe`, then `<game>/NuclearReplay/tools/ffmpeg.exe`.
+The native Linux game (0.35) uses `ffmpeg` from PATH instead. When none exists, C asks first: "Clips
 need ffmpeg, a free video tool, about 258 MB from github.com. Download now?" (Y/Enter yes, N/Esc
 no). Yes downloads the same pinned build `nr` uses into that shared folder, with progress in the
 overlay, then checks the SHA-256 and unpacks it off the game thread. Nothing is downloaded without

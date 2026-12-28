@@ -47,6 +47,8 @@ public class RenameTests
         var old = dir.Write(Path.Combine(game, "NuclearContext", "tools", "ffmpeg", "ffmpeg.exe"), "old");
         Assert.Equal(old, FfmpegPackage.FindExe(game));
         Assert.Equal((old, "shared"), StatusService.ResolveFfmpegSource(new Settings(), game));
+        var loose = dir.Write(Path.Combine(game, "NuclearReplay", "tools", "ffmpeg.exe"), "placed by hand");
+        Assert.Equal(loose, FfmpegPackage.FindExe(game));
         var current = dir.Write(FfmpegPackage.ExePath(game), "new");
         Assert.Equal(current, FfmpegPackage.FindExe(game));
         // Downloads always go to the new folder.

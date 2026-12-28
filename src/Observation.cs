@@ -75,8 +75,6 @@ namespace NuclearReplay
                 ["launch_event_id"] = JValue.CreateNull(), ["assigned_target"] = JValue.CreateNull(),
                 ["slant_range_m"] = JValue.CreateNull(), ["horizontal_range_m"] = JValue.CreateNull(),
                 ["observed_game_owner_id"] = missile.ownerID.Id, ["observed_game_target_id"] = missile.targetID.Id,
-                ["reported_start_position_m"] = Vector(missile.startPosition.AsVector3()),
-                ["reported_start_rotation_xyzw"] = Rotation(missile.startRotation),
                 ["reported_start_velocity_mps"] = Vector(missile.startingVelocity),
                 ["reported_start_offset_from_owner_m"] = Vector(missile.startOffsetFromOwner),
                 ["launch_context"] = "unknown_without_spawn_hook",
@@ -159,7 +157,7 @@ namespace NuclearReplay
             return new JObject { ["incoming_warning_projectiles"] = warning != null ? incoming : null,
                 ["source"] = "MissileWarning.knownMissiles", ["player_noticed_warning"] = JValue.CreateNull(),
                 ["countermeasure_trigger"] = player.countermeasureTrigger,
-                ["countermeasure_station_index"] = player.countermeasureManager != null ? (JToken)player.countermeasureManager.activeIndex : JValue.CreateNull(),
+                ["countermeasure_station_index"] = player.countermeasureManager?.activeIndex is byte station ? (JToken)station : JValue.CreateNull(),
                 ["note"] = "Warning-system state is available to HUD; it does not prove the player noticed it. Countermeasure trigger is not deployment proof." };
         }
 

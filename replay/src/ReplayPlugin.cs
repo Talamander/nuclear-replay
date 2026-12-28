@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
@@ -13,8 +14,10 @@ using NuclearReplay.Demo;
 using NuclearReplay.Shared;
 using NuclearOption.Networking;
 using NuclearOption.NetworkTransforms;
+using NuclearOption.SceneLoading;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace NuclearReplay.Playback
 {
@@ -177,6 +180,12 @@ namespace NuclearReplay.Playback
             catch (Exception e) { Logger.LogWarning("Jump points: radar patch failed: " + e.Message); }
             try { harmony.PatchAll(typeof(JumpGearPatches)); }
             catch (Exception e) { Logger.LogWarning("Jump points: landing gear patch failed: " + e.Message); }
+            try { harmony.PatchAll(typeof(JumpCargoPatches)); }
+            catch (Exception e) { Logger.LogWarning("Jump points: cargo patch failed: " + e.Message); }
+            try { harmony.PatchAll(typeof(MissionEndMenuPatch)); }
+            catch (Exception e) { Logger.LogWarning("The game menu will open over the replay when the recorded mission ends: " + e.Message); }
+            try { harmony.PatchAll(typeof(CameraKickPatch)); }
+            catch (Exception e) { Logger.LogWarning("Camera patch failed (the recorded player leaving an aircraft may reset the camera): " + e.Message); }
             try { harmony.PatchAll(typeof(UnitSmoothing)); }
             catch (Exception e) { Logger.LogWarning("Unit smoothing patch failed (units near the camera may shake): " + e.Message); }
             HudPatch(harmony);
@@ -520,6 +529,19 @@ namespace NuclearReplay.Playback
             return path;
         }
 
+        private static readonly FieldInfo waitingPanelField = AccessTools.Field(typeof(NetworkManagerNuclearOption), "waitingPanel");
+
+        // Fast-forward can send a dedicated server's waiting scene and the next map load almost together. The game then
+        // opens "Waiting for server" over the loaded map and never closes it (its own cleanup destroys only the script).
+        private void CloseStrayWaitingPanel()
+        {
+            if (server.ScenesLoaded == 0 || server.WaitingForScene || NetworkManagerNuclearOption.IsLoadingScene) return;
+            var manager = NetworkManagerNuclearOption.i;
+            if (manager == null || !(waitingPanelField?.GetValue(manager) is MonoBehaviour panel) || panel == null) return;
+            if (SceneManager.GetActiveScene().name == MapLoader.Empty) return;   // really between two missions
+            Destroy(panel.gameObject);
+        }
+
         private void Update()
         {
             if (preview != null)
@@ -546,6 +568,7 @@ namespace NuclearReplay.Playback
                 return;
             }
             if (server == null) return;
+            CloseStrayWaitingPanel();
             if (preview != null) return;   // no keyboard control while nr drives the preview
             if (ViewerKeys()) return;
             // While -ncStart skips ahead, pause and speed belong to the skip.
@@ -648,9 +671,37 @@ namespace NuclearReplay.Playback
             clockLog.WriteLine(replayTime.ToString("F4", CultureInfo.InvariantCulture) + " " + DateTime.UtcNow.ToString("o"));
         }
 
+        private static PropertyInfo blueprinterState;
+        private static bool blueprinterChecked, blueprinterWaitLogged;
+
+        // Blueprinter (custom aircraft such as the AH-31 Kukri) registers its prefabs a few seconds after the main menu loads.
+        // A client that connects before that cannot spawn those units ("No prefab for ..."), so the replay waits for it,
+        // as a player does before hosting. Looked up by reflection so the replay has no build dependency on Blueprinter.
+        private bool ModAircraftReady()
+        {
+            if (!blueprinterChecked)
+            {
+                blueprinterChecked = true;
+                var api = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Blueprinter.Api", false)).FirstOrDefault(t => t != null);
+                blueprinterState = api?.GetProperty("CurrentState", BindingFlags.Public | BindingFlags.Static);
+            }
+            if (blueprinterState == null) return true;
+            var state = blueprinterState.GetValue(null)?.ToString();
+            if (state == "Ready" || state == "Failed" || Time.realtimeSinceStartup > 180f)
+            {
+                if (blueprinterWaitLogged) Logger.LogInfo("Blueprinter " + state + "; starting replay");
+                blueprinterWaitLogged = false;
+                return true;
+            }
+            if (!blueprinterWaitLogged) Logger.LogInfo("Waiting for Blueprinter to register custom aircraft (" + state + ")");
+            blueprinterWaitLogged = true;
+            return false;
+        }
+
         private void TryStart()
         {
             if (MainMenu.State != MainMenu.LoadingState.Loaded) return;
+            if (!ModAircraftReady()) return;
             var manager = NetworkManagerNuclearOption.i;
             if (manager == null || manager.Server.Active || manager.Client.Active) return;
             if (restartAfter >= 0 && (!RestartWaitOver() || NetworkManagerNuclearOption.IsLoadingScene)) return;
@@ -1028,6 +1079,42 @@ namespace NuclearReplay.Playback
         {
             var replay = ReplayPlugin.Instance;
             if (replay != null && replay.Running) deltaTime = replay.TransformDelta(deltaTime);
+        }
+    }
+
+    // The server tells a player who loses their aircraft to switch to the free camera. In a replay that message was
+    // for the recorded player, not the viewer, whose camera stays where it is.
+    [HarmonyPatch]
+    internal static class CameraKickPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+            => AccessTools.GetDeclaredMethods(typeof(Player)).Where(m => m.Name.StartsWith("UserCode_RpcRemovePlayerFromAircraft"));
+
+        private static bool Prefix()
+        {
+            var replay = ReplayPlugin.Instance;
+            return replay == null || !replay.Running;
+        }
+    }
+
+    // When the recorded mission ends, or the recorded player dies after it was lost, the game opens its pause menu over
+    // the replay and nothing closes it. Escape still opens the menu: that call comes from GameplayUI.Update.
+    [HarmonyPatch(typeof(GameplayUI))]
+    internal static class MissionEndMenuPatch
+    {
+        private static bool fromKey;
+
+        [HarmonyPatch("Update"), HarmonyPrefix]
+        private static void UpdateStart() => fromKey = true;
+
+        [HarmonyPatch("Update"), HarmonyFinalizer]
+        private static void UpdateEnd() => fromKey = false;
+
+        [HarmonyPatch("PauseGame"), HarmonyPrefix]
+        private static bool Pause()
+        {
+            var replay = ReplayPlugin.Instance;
+            return fromKey || replay == null || !replay.Running;
         }
     }
 }

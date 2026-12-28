@@ -140,6 +140,8 @@ namespace NuclearReplay.Playback
         }
 
         public override void FixedUpdateState(CameraStateManager cam) { }
+        // The game's Switch View button moves to its own next camera. The replay's cameras have their own keys.
+        public override void ChangeState(CameraStateManager cam) { }
 
         // The lens the free camera shows now (its own once zoomed, else the game's).
         public float CurrentFov(CameraStateManager cam) => Fov > 0 ? Fov : cam.mainCamera.fieldOfView;

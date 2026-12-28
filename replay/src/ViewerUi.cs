@@ -139,6 +139,7 @@ namespace NuclearReplay.Playback
             var rt = Rect("Text", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
             if (Font != null) t.font = Font;
+            t.parseCtrlCharacters = false;   // "\tools" in a path is not a tab
             t.text = text;
             t.fontSize = size;
             t.alignment = align;

@@ -231,6 +231,15 @@ nothing, each count goes straight to the launchers and guns, and a rearm after t
 can differ from a straight replay, because that client drifts: launchers there were seen holding 108 rounds in an
 8-round rack.
 
+Since game 0.35, `Unit.RpcSyncAmmoCount` carries a count per weapon and `Unit.RpcSingleRemoteFire` still only the
+station's total. The burst keeps the last of each, so the sync sets the weapons and a later shot corrects the total.
+
+### Cargo
+
+Game 0.35 drops cargo one unit per `Aircraft.RpcCargoDeploy`, and each unit slides out of the bay over a few seconds.
+The burst keeps every drop. While it runs, `JumpCargoPatches` takes the unit out of the bay at once, as the game does
+for a client that joins late.
+
 ### When a jump point fails
 
 A failed build, a burst not sent within 60 s, a scene that never loads, or fewer than 90% of the expected objects

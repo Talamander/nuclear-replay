@@ -68,6 +68,19 @@ public class FfmpegTests
             : Array.Empty<string>();
 
     [Fact]
+    public void TheSystemFfmpegIsTheFirstOneOnThePath()
+    {
+        using var dir = new TempDir();
+        string empty = Path.GetDirectoryName(dir.Write(Path.Combine("empty", "other"), ""))!;
+        string file = dir.Write(Path.Combine("bin", "ffmpeg"), "x");
+        dir.Write(Path.Combine("later", "ffmpeg"), "x");
+        string path = string.Join(Path.PathSeparator, empty, "", Path.GetDirectoryName(file), dir.Combine("later"));
+        Assert.Equal(file, FfmpegPackage.FindOnPath(path));
+        Assert.Null(FfmpegPackage.FindOnPath(empty));
+        Assert.Null(FfmpegPackage.FindOnPath(null));
+    }
+
+    [Fact]
     public void ThePinIsCompleteAndPermanent()
     {
         var pin = FfmpegPackage.Pinned;

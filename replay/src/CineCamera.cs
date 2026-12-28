@@ -775,6 +775,8 @@ namespace NuclearReplay.Playback
                 finally { inStep = false; }
             }
             public override void FixedUpdateState(CameraStateManager cam) { }
+            // The game's Switch View button moves to its own next camera. The replay's cameras have their own keys.
+            public override void ChangeState(CameraStateManager cam) { }
         }
     }
 }

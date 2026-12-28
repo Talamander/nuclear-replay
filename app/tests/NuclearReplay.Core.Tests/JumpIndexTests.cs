@@ -205,6 +205,21 @@ public class JumpIndexTests(ITestOutputHelper output)
         Assert.Equal([HangarOther], Calls(burst, 20));
     }
 
+    // Game 0.35: cargo comes off one piece per call, and firing carries a station's count between ammo syncs.
+    [Fact]
+    public void EveryCargoDropIsKeptAndTheLastShotDoesNotReplaceTheAmmoSync()
+    {
+        const int Cargo = 0, Sync = 1, Fire = 2, BayDoors = 3;
+        var table = new Dictionary<long, JumpRpcRule[]>
+        {
+            [Plane] = new[] { "Aircraft.RpcCargoDeploy", "Unit.RpcSyncAmmoCount", "Unit.RpcSingleRemoteFire", "Aircraft.RpcSpringOpenBayDoors" }.Select(JumpRpcRules.Rule).ToArray(),
+        };
+        var index = JumpIndex.Build(Recording(Load(0), Spawn(1, 10, 5),
+            Rpc(2, 10, Cargo, 1, 0), Rpc(3, 10, Cargo, 1, 0), Rpc(4, 10, Sync, 0, 8), Rpc(5, 10, Fire, 0, 7), Rpc(6, 10, Fire, 0, 6),
+            Rpc(7, 10, BayDoors), Other(8), Other(9)));
+        Assert.Equal([Cargo, Cargo, Sync, Fire], Calls(index.BuildBurst(index.Cut(8.5), table), 10));
+    }
+
     [Fact]
     public void AnUnknownPrefabIsCountedAndItsRpcsLeftOut()
     {
@@ -257,6 +272,13 @@ public class JumpIndexTests(ITestOutputHelper output)
         var index = JumpIndex.Build(records);
         var prelude = index.Prelude(index.Cut(13.5));
         Assert.Equal(new double[] { 0, 10 }, prelude.Select(r => r.Time));
+    }
+
+    [Fact]
+    public void AJumpDoesNotOpenTheServersWaitingScene()
+    {
+        var index = JumpIndex.Build(Recording(Other(0), Record(1, Header(JumpWire.LoadWaitingId)), Load(8), Spawn(9, 10, 5), Other(10), Other(11)));
+        Assert.Equal(new double[] { 0, 8 }, index.Prelude(index.Cut(10.5)).Select(r => r.Time));
     }
 
     [Fact]

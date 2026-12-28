@@ -51,6 +51,7 @@ namespace NuclearReplay.Demo
             "NuclearOption.Networking.Player.RpcShowSortieBonus",
             "NuclearOption.Networking.Player.KickReason",
             "NuclearOption.Networking.Player.RpcClearSpawnPending",
+            "NuclearOption.Networking.Player.RpcRemovePlayerFromAircraft",
             "Spawner.RpcOnGivenAircraftControl",
             "MessageManager.TargetCreditMessage",
         };
@@ -62,6 +63,9 @@ namespace NuclearReplay.Demo
             ["Aircraft.CmdLaunchMissile"] = "Aircraft.RpcLaunchMissile",
             ["Aircraft.CmdSetTurretVector"] = "Aircraft.RpcSetTurretVector",
             ["Aircraft.CmdSlingLoadAttachment"] = "Aircraft.RpcSlingLoadAttachment",
+            // Both make the server send the bay doors opening, with the same station and weapon.
+            ["Aircraft.CmdSpringOpenBayDoors"] = "Aircraft.RpcSpringOpenBayDoors",
+            ["Aircraft.CmdCargoDrop"] = "Aircraft.RpcSpringOpenBayDoors",
         };
 
         private static readonly Type DataHandlerType = AccessTools.Inner(typeof(NetworkClient), "DataHandler");
@@ -200,7 +204,7 @@ namespace NuclearReplay.Demo
                 int offset = calls.GetIndexOffset(behaviour);
                 var request = calls.GetAbsolute(offset + relativeIndex);
                 if (request == null || !OwnerExcludedRpcs.TryGetValue(request.Name, out var broadcastName)) return;
-                int broadcast = Array.FindIndex(calls.RemoteCalls, c => c != null && c.Name == broadcastName && ReferenceEquals(c.Behaviour, request.Behaviour));
+                int broadcast = Array.FindIndex(calls.RemoteCalls, c => c != null && c.Name == broadcastName && c.ComponentIndex == request.ComponentIndex);
                 if (broadcast < 0) { self.Fault("owner_rpc_lookup", new MissingMemberException(broadcastName)); return; }
                 var rpc = new RpcMessage { NetId = behaviour.NetId, FunctionIndex = broadcast, Payload = writer.ToArraySegment() };
                 self.Write(DemoFormat.ChannelReliable, MessagePacker.Pack(rpc));

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.3 (2026-12-28)
+
+For Nuclear Option 0.35 (Cold Front), checked on 0.35.4. Earlier versions do not work with it.
+
+- Fix "replay start failed". Game 0.35 changed its camera system, which stopped every replay from starting.
+- Recording works with 0.35 again: part damage, kills, target lists and the recording player's own launches in
+  multiplayer. Multiplayer recordings made on 0.35 with 0.7.2 or older are missing some of that for good.
+- Jump points understand the 0.35 cargo system, airdrops, flares and the new ammo sync.
+- The game's "Mission Failed" or victory menu no longer opens over the replay when the recorded mission ends.
+  Escape still opens the game menu.
+- Jumping in a recording from a dedicated server no longer leaves "Waiting for server to load next mission" over the
+  replay.
+- The camera stays put when the recorded player leaves an aircraft.
+- The lighting panel's weather setting works with the new volumetric clouds.
+- Replays wait for Blueprinter to finish loading custom aircraft before they start.
+- Clips also find an `ffmpeg.exe` placed in `NuclearReplay/tools` by hand. On the native Linux version of the game,
+  clips use the system's ffmpeg. The download prompt shows the folder correctly.
+- Recordings made before 0.35 may not play correctly on 0.35, because the game's network format changed.
+
 ## 0.7.2 (2026-11-12)
 
 - The replay toolbar no longer shows while a replay is still loading. Clicking Exit (or pressing Backspace)

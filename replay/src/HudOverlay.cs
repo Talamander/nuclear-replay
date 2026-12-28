@@ -11,7 +11,7 @@ namespace NuclearReplay.Playback
 {
     // Draws the target HUD (HudModel.cs) over the replay camera with the game's own HUD symbology: each unit's
     // friendly or hostile HUD icon (UnitDefinition.friendlyIcon / hostileIcon), the minimized pips
-    // (CombatHUD.minimizedFriendly / minimizedHostile), the HUD unit colours of the active theme
+    // (GameAssets.minimizedFriendlySprite / minimizedHostileSprite), the HUD unit colours of the active theme
     // (ColorTheme.HudUnitFriendly / Hostile / Neutral / Selected, Warning), the game's target box
     // (GameAssets.targetUnitSprite) and the HUD's own font.
     //
@@ -120,8 +120,9 @@ namespace NuclearReplay.Playback
                 var hud = SceneSingleton<CombatHUD>.i;
                 if (hud != null)
                 {
-                    var t = Traverse.Create(hud).Field("targetInfo").GetValue<Text>();
-                    if (t != null && t.font != null) return t.font;
+                    var t = Traverse.Create(hud).Field("targetInfo").GetValue<TMPro.TMP_Text>();
+                    var source = t != null && t.font != null ? t.font.sourceFontFile : null;
+                    if (source != null) return source;
                 }
             }
             catch (Exception) { }
@@ -134,8 +135,8 @@ namespace NuclearReplay.Playback
         {
             try
             {
-                var hud = SceneSingleton<CombatHUD>.i;
-                if (hud != null) return side == HudSide.Friendly ? hud.minimizedFriendly ?? hud.minimizedHostile : hud.minimizedHostile ?? hud.minimizedFriendly;
+                var assets = GameAssets.i;
+                if (assets != null) return side == HudSide.Friendly ? assets.minimizedFriendlySprite : assets.minimizedHostileSprite;
             }
             catch (Exception) { }
             return null;
@@ -611,9 +612,12 @@ namespace NuclearReplay.Playback
     }
 
     // Patched on its own (ReplayPlugin.HudPatch), so a game update that changes the RPC cannot break the other patches.
-    [HarmonyPatch(typeof(Unit), "UserCode_RpcSetStationTargets_1363862903")]
+    [HarmonyPatch]
     internal static class HudTargetsPatch
     {
+        private static System.Reflection.MethodBase TargetMethod()
+            => AccessTools.GetDeclaredMethods(typeof(Unit)).Find(m => m.Name.StartsWith("UserCode_RpcSetStationTargets_"));
+
         [HarmonyPostfix]
         private static void Postfix(Unit __instance, byte stationIndex) => HudTargets.Received(__instance, stationIndex);
     }

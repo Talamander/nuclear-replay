@@ -740,6 +740,12 @@ namespace NuclearReplay.Playback
                 return;
             }
             string ffmpeg = ViewerFfmpeg();
+            if (ffmpeg == null && NativeLinux)
+            {
+                Logger.LogInfo("Viewer clip: no ffmpeg on PATH (config FfmpegPath \"" + ffmpegPath.Value + "\")");
+                ui.Toast("Clips need ffmpeg. Install it with your package manager, then restart the game.", 6f);
+                return;
+            }
             if (ffmpeg == null)
             {
                 // Ask first; nothing is downloaded until the player says yes.
@@ -798,8 +804,12 @@ namespace NuclearReplay.Playback
         {
             string configured = ffmpegPath.Value;
             if (!string.IsNullOrEmpty(configured) && File.Exists(configured)) return configured;
+            if (NativeLinux) return FfmpegPackage.FindOnPath(Environment.GetEnvironmentVariable("PATH"));
             return FfmpegPackage.FindExe(BepInEx.Paths.GameRootPath);
         }
+
+        // Game 0.35 has a native Linux build. Under Proton the platform reads as Windows.
+        private static bool NativeLinux => Application.platform == RuntimePlatform.LinuxPlayer;
 
         // Yes / Try again on the ffmpeg prompt.
         internal void FfmpegPromptPrimary()

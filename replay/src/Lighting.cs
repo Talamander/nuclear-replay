@@ -174,9 +174,7 @@ namespace NuclearReplay.Playback
             savedYaw = float.NaN; yawLevel = null;
             try
             {
-                cloudLayerField = cloudLayerField ?? AccessTools.Field(typeof(LevelInfo), "cloudLayer");
-                var cl = cloudLayerField?.GetValue(lv) as CloudLayer;
-                var sets = cl != null ? AccessTools.Field(typeof(CloudLayer), "weatherSets")?.GetValue(cl) as WeatherSet[] : null;
+                var sets = lv.volumetricCloudSettings != null ? lv.volumetricCloudSettings.weatherSets : null;
                 if (sets != null)
                     log?.LogInfo("Lighting: weather sets " + string.Join(", ", sets.Select((ws, i) => string.Format(CultureInfo.InvariantCulture,
                         "{0:0.##}-{1:0.##} {2} (coverage {3:0.##})", (float)i / sets.Length, (float)(i + 1) / sets.Length, ws != null ? ws.displayName : "none", ws != null ? ws.coverage : 0f))));
@@ -217,7 +215,8 @@ namespace NuclearReplay.Playback
             {
                 cloudLayerField = cloudLayerField ?? AccessTools.Field(typeof(LevelInfo), "cloudLayer");
                 var cl = cloudLayerField?.GetValue(lv) as CloudLayer;
-                if (cl == null) return;
+                // Volumetric clouds (0.35) read the weather value themselves and leave this layer switched off and unstarted.
+                if (cl == null || !cl.isActiveAndEnabled) return;
                 updateWeather = updateWeather ?? AccessTools.Method(typeof(CloudLayer), "UpdateWeatherSets");
                 updateWeather?.Invoke(cl, null);
             }

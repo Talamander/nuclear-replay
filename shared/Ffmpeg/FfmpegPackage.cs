@@ -71,14 +71,29 @@ namespace NuclearReplay.Shared
         // folder has none, so nobody downloads 258 MB twice. Downloads always go to InstallDir.
         public static string LegacyExePath(string gameDir) => Path.Combine(ModFolders.LegacyDataDir(gameDir), "tools", "ffmpeg", "ffmpeg.exe");
 
-        // The downloaded ffmpeg.exe that exists: the new folder first, then the old one. Null when neither exists.
+        // One folder up: where people put an ffmpeg.exe they downloaded themselves.
+        public static string LooseExePath(string gameDir) => Path.Combine(ModFolders.DataDir(gameDir), "tools", "ffmpeg.exe");
+
+        // The ffmpeg.exe that exists: the download, then one placed in tools by hand, then the old folder. Null when none does.
         public static string FindExe(string gameDir)
         {
-            var current = ExePath(gameDir);
-            if (File.Exists(current)) return current;
-            var legacy = LegacyExePath(gameDir);
-            return File.Exists(legacy) ? legacy : null;
+            foreach (var path in new[] { ExePath(gameDir), LooseExePath(gameDir), LegacyExePath(gameDir) })
+                if (File.Exists(path)) return path;
+            return null;
         }
+
+        // The system's ffmpeg, for the native Linux game: the pinned download is a Windows program. Null when not installed.
+        public static string FindOnPath(string searchPath)
+        {
+            foreach (var dir in (searchPath ?? "").Split(Path.PathSeparator))
+            {
+                if (dir.Length == 0) continue;
+                string file = Path.Combine(dir, "ffmpeg");
+                if (File.Exists(file)) return file;
+            }
+            return null;
+        }
+
         public static string LicensePath(string gameDir) => Path.Combine(InstallDir(gameDir), "LICENSE.txt");
 
         // A fresh name for a download in progress, so two downloads (nr and the game) never write the same file.

@@ -65,7 +65,7 @@ Git tracks authored source, tests, scripts and documentation. The private GitHub
 
 ## Local installation inspected
 
-- Nuclear Option 0.34.1, Steam build 24724372, Unity 2022.3.62f2, Mono.
+- Nuclear Option 0.35.4, Steam build 27635720, Unity 6000.3.28f1, Mono (mod 0.7.3 on; 0.7.2 and earlier were built for 0.34).
 - Omarchy Linux, Steam app 2168680, Proton `experimental-11.0-20260924-x86_64`.
 - Game: `/mnt/games/SteamLibrary/steamapps/common/Nuclear Option`.
 - Existing BepInEx 5.4.23.5, HarmonyX assembly 2.9.0.0/product 2.9.0.
