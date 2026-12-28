@@ -11,7 +11,7 @@ namespace NuclearReplay.Playback
 {
     // Draws the target HUD (HudModel.cs) over the replay camera with the game's own HUD symbology: each unit's
     // friendly or hostile HUD icon (UnitDefinition.friendlyIcon / hostileIcon), the minimized pips
-    // (CombatHUD.minimizedFriendly / minimizedHostile), the HUD unit colours of the active theme
+    // (GameAssets.minimizedFriendlySprite / minimizedHostileSprite), the HUD unit colours of the active theme
     // (ColorTheme.HudUnitFriendly / Hostile / Neutral / Selected, Warning), the game's target box
     // (GameAssets.targetUnitSprite) and the HUD's own font.
     //
@@ -134,8 +134,10 @@ namespace NuclearReplay.Playback
         {
             try
             {
-                var hud = SceneSingleton<CombatHUD>.i;
-                if (hud != null) return side == HudSide.Friendly ? hud.minimizedFriendly ?? hud.minimizedHostile : hud.minimizedHostile ?? hud.minimizedFriendly;
+                var assets = GameAssets.i;
+                if (assets != null) return side == HudSide.Friendly
+                    ? assets.minimizedFriendlySprite ?? assets.minimizedHostileSprite
+                    : assets.minimizedHostileSprite ?? assets.minimizedFriendlySprite;
             }
             catch (Exception) { }
             return null;
