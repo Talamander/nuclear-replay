@@ -9,7 +9,7 @@ using NuclearReplay;
 static class CoreTests
 {
     static void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
-    static int Main()
+    static int Main(string[] args)
     {
         var ledger = new Correlation();
         ledger.Add(new Correlation.Launch("session:m1:e10", "launch1", "aircraft1", "darkreach1"));
@@ -82,9 +82,9 @@ static class CoreTests
                 Check(badWriter.Fault != null, "Disk failure surfaced");
                 Check(!badWriter.Enqueue("events", "{}"), "Failed writer rejects records");
             }
-            foreach (string path in new[] { "/mnt/games/SteamLibrary/steamapps/common/Nuclear Option/BepInEx/core/BepInEx.dll",
-                "/mnt/games/SteamLibrary/steamapps/common/Nuclear Option/BepInEx/core/0Harmony.dll" })
-                Console.WriteLine(AssemblyName.GetAssemblyName(path).FullName);
+            string game = args.Length > 0 ? args[0] : "/mnt/games/SteamLibrary/steamapps/common/Nuclear Option";
+            foreach (string file in new[] { "BepInEx.dll", "0Harmony.dll" })
+                Console.WriteLine(AssemblyName.GetAssemblyName(Path.Combine(game, "BepInEx", "core", file)).FullName);
             Console.WriteLine("PASS: synthetic serialization, independent missiles, client observations, ambiguous/reused IDs, mission reset, unknown outcomes, count/payload queue bounds, flush, disk failure");
             return 0;
         }
