@@ -20,7 +20,7 @@ namespace NuclearReplay.Playback
     internal static class JumpRpcRules
     {
         // Calls in one group replace each other.
-        private enum Group { None, Radar, Countermeasures, Active, TurretVector, TurretTarget, Sling, Refuel, Canopy, Capsule, Targets, Ammo, AssignRadar, Rearmer, FuelTank, FireControl, Repair, Hangar, HangarAvailable, Fins, Tracking }
+        private enum Group { None, Radar, Countermeasures, Active, TurretVector, TurretTarget, Sling, Refuel, Canopy, Capsule, Targets, Ammo, SingleFire, AssignRadar, Rearmer, FuelTank, FireControl, Repair, Hangar, HangarAvailable, Fins, Tracking }
 
         private static readonly Dictionary<string, JumpRpcRule> Rules = BuildRules();
 
@@ -48,7 +48,8 @@ namespace NuclearReplay.Playback
             Latest("Aircraft.RpcEscapeCapsule", Group.Capsule, 0);
             Latest("Unit.RpcSetStationTargets", Group.Targets, 1);
             Latest("Unit.RpcSyncAmmoCount", Group.Ammo, 1);
-            Latest("Unit.RpcSingleRemoteFire", Group.Ammo, 1);
+            // A station total does not replace the per-weapon distribution from RpcSyncAmmoCount.
+            Latest("Unit.RpcSingleRemoteFire", Group.SingleFire, 1);
             Latest("Unit.RpcAssignRadar", Group.AssignRadar, 0);
             Latest("Unit.RpcUpdateRearmerCapacity", Group.Rearmer, 0);
             Latest("Unit.RpcFuelTankStatus", Group.FuelTank, 1);
